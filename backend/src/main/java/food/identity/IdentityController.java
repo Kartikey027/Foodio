@@ -33,6 +33,28 @@ class IdentityController {
     record Profile(UUID id, String name, String email, String role) {}
     record Session(String token, Profile user) {}
 
+    record Rename(@NotBlank @Size(max=100) String name) {}
+
+    @PatchMapping("/users/me")
+    Session rename(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Rename input) {
+        var account = current(jwt);
+        account.name = input.name().strip();
+        return session(accounts.saveAndFlush(account));
+    }
+
+    private final Map<String, Integer> attempts = new HashMap<>();
+    private long minute;
+
+    private synchronized void limit(String address) {
+        long now = Instant.now().getEpochSecond()/60;
+        if (minute != now) {
+            attempts.clear();
+            minute = now;
+        }
+        if (attempts.merge(address, 1, Integer::sum)>30)
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Try again next minute");
+    }
+
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     Session register(@Valid @RequestBody Registration request) {
@@ -45,7 +67,8 @@ class IdentityController {
     }
 
     @PostMapping("/auth/login")
-    Session login(@Valid @RequestBody Login request) {
+    Session login(@Valid @RequestBody Login request, jakarta.servlet.http.HttpServletRequest http) {
+        limit(http.getRemoteAddr());
         checkLength(request.password());
         return accounts.findByEmail(request.email().toLowerCase(Locale.ROOT))
             .filter(a -> passwords.matches(request.password(), a.passwordHash))

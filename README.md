@@ -32,3 +32,7 @@ Run `mvn -f backend/pom.xml test` for the H2-backed identity test and `cd fronte
 5. Add audited admin controls, verified purchaser reviews, operational metrics and full journey tests. Deployment is outside this plan.
 
 [Pizza photograph](https://images.unsplash.com/photo-1574071318508-1cdbab80d002) via Unsplash.
+
+### Local roles
+
+Set DEMO_PASSWORD (12–72 bytes) before the first local-profile startup to create admin@foodio.test, restaurant_owner@foodio.test, delivery_partner@foodio.test and customer@foodio.test. Existing logins are never overwritten. Use a separate browser tab for each role. Only use this with an isolated development database. Login is limited to 30 attempts per source IP per minute per process. The Vite proxy shares one IP. Display name changes issue a replacement session.

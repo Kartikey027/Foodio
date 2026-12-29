@@ -18,6 +18,14 @@ export default function App() {
         .finally(() => setBusy(false));
   }, []);
   useEffect(() => setError(""), [path]);
+  useEffect(() => {
+    function expire() {
+      setUser(null);
+      navigate("/login?expired=1");
+    }
+    window.addEventListener("expired", expire);
+    return () => window.removeEventListener("expired", expire);
+  }, [navigate]);
   const signup = path === "/register";
   const title = signup ? "Create account" : "Sign in";
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -105,6 +113,37 @@ export default function App() {
           <small>{user.role}</small>
           <h1>{user.name}</h1>
           <p>{user.email}</p>
+          <details className="mb-5">
+            <summary className="cursor-pointer">Edit display name</summary>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  const session = await api<Session>(
+                    "users/me",
+                    Object.fromEntries(new FormData(e.currentTarget)),
+                    "PATCH",
+                  );
+                  sessionStorage.setItem("access", session.token);
+                  setUser(session.user);
+                  setError("");
+                } catch (err) {
+                  setError((err as Error).message);
+                }
+              }}
+            >
+              <label>
+                Name
+                <input
+                  required
+                  name="name"
+                  defaultValue={user.name}
+                  maxLength={100}
+                />
+              </label>
+              <button className="cta">Save name</button>
+            </form>
+          </details>
           {destination && (
             <div className="mb-6">
               <Link to={destination[0]}>{destination[1]} →</Link>
@@ -122,6 +161,9 @@ export default function App() {
         <Navigate to="/profile" replace />
       ) : (
         <form key={path} onSubmit={submit}>
+          {location.search === "?expired=1" && (
+            <p>Session expired. Sign in to continue.</p>
+          )}
           <h2>{signup ? "Join Crave" : "Welcome back"}</h2>
           {signup && (
             <label>

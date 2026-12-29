@@ -17,7 +17,14 @@ export async function api<T>(
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    if (res.status === 401) sessionStorage.removeItem("access");
+    if (
+      res.status === 401 &&
+      token &&
+      sessionStorage.getItem("access") === token
+    ) {
+      sessionStorage.removeItem("access");
+      window.dispatchEvent(new Event("expired"));
+    }
     throw new Error(
       (await res.json().catch(() => null))?.detail ||
         "Could not complete your request. Please sign in again.",
