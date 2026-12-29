@@ -38,4 +38,36 @@ class IdentityTest {
         api.perform(post(auth+"logout").header("Authorization",bearer)).andExpect(status().isNoContent());
         api.perform(get(me).header("Authorization",bearer)).andExpect(status().isUnauthorized());
     }
+
+    private String customer(String name) throws Exception {
+        String body = """
+            {"name":"%s","email":"%s@example.com","password":"test-only-123"}
+            """.formatted(name,name);
+        var response = api.perform(post("/api/v1/auth/register").contentType("application/json").content(body))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+        return "Bearer " + json.readTree(response.getContentAsString()).get("token").asText();
+    }
+
+    @Test void addressesArePrivate() throws Exception {
+        String owner = customer("alice"), other = customer("bob");
+        String path = "/api/v1/users/me/addresses";
+        String data = """
+            {"label":"Home","street":"12 Park Road","city":"Delhi","postalCode":"110001"}
+            """;
+        api.perform(get(path)).andExpect(status().isUnauthorized());
+        api.perform(post(path).header("Authorization",owner).contentType("application/json").content("{}"))
+            .andExpect(status().isBadRequest());
+        var result = api.perform(post(path).header("Authorization",owner).contentType("application/json").content(data))
+            .andExpect(status().isCreated()).andReturn();
+        String item = path + "/" + json.readTree(result.getResponse().getContentAsString()).get("id").asText();
+        api.perform(get(path).header("Authorization",other)).andExpect(jsonPath("$").isEmpty());
+        api.perform(patch(item).header("Authorization",other).contentType("application/json").content(data))
+            .andExpect(status().isNotFound());
+        api.perform(delete(item).header("Authorization",other)).andExpect(status().isNotFound());
+        api.perform(patch(item).header("Authorization",owner).contentType("application/json").content(data.replace("Home","Work")))
+            .andExpect(status().isOk());
+        api.perform(get(path).header("Authorization",owner)).andExpect(jsonPath("$[0].label").value("Work"));
+        api.perform(delete(item).header("Authorization",owner)).andExpect(status().isNoContent());
+        api.perform(get(path).header("Authorization",owner)).andExpect(jsonPath("$").isEmpty());
+    }
 }

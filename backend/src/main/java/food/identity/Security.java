@@ -48,6 +48,7 @@ class Security {
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/api/v1/auth/register","/api/v1/auth/login","/actuator/health",
                     "/swagger-ui/**","/swagger-ui.html","/v3/api-docs/**","/error").permitAll()
+                .requestMatchers("/api/v1/users/me/addresses/**").hasRole("CUSTOMER")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/users/me","/api/v1/auth/logout").authenticated()
                 .anyRequest().denyAll())

@@ -1,3 +1,4 @@
+import Addresses from "./Addresses";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, UtensilsCrossed } from "lucide-react";
@@ -49,6 +50,13 @@ export default function App() {
     setBusy(false);
     navigate("/");
   }
+  const destinations: Record<string, [string, string]> = {
+    CUSTOMER: ["/addresses", "Delivery addresses"],
+    RESTAURANT_OWNER: ["/owner", "Restaurant account"],
+    DELIVERY_PARTNER: ["/delivery", "Delivery partner account"],
+    ADMIN: ["/admin", "Administrator account"],
+  };
+  const destination = user && destinations[user.role];
   function panel() {
     if (busy) return <p role="status">One moment…</p>;
     if (path === "/")
@@ -70,12 +78,38 @@ export default function App() {
           </Link>
         </>
       );
+    if (Object.values(destinations).some(([url]) => url === path)) {
+      if (!user) return <Navigate to="/login" replace />;
+      if (destination?.[0] !== path)
+        return (
+          <>
+            <h2>Access restricted</h2>
+            <Link to="/profile">Back to profile</Link>
+          </>
+        );
+      if (path === "/addresses") return <Addresses />;
+      return (
+        <>
+          <small>{user.role}</small>
+          <h2>{destination[1]}</h2>
+          <p>
+            {user.name} · {user.email}
+          </p>
+          <Link to="/profile">Back to profile</Link>
+        </>
+      );
+    }
     if (path === "/profile")
       return user ? (
         <>
           <small>{user.role}</small>
           <h1>{user.name}</h1>
           <p>{user.email}</p>
+          {destination && (
+            <div className="mb-6">
+              <Link to={destination[0]}>{destination[1]} →</Link>
+            </div>
+          )}
           <button className="cta" onClick={logout}>
             Sign out
           </button>

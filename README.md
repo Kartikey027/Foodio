@@ -21,7 +21,8 @@ Run `mvn -f backend/pom.xml test` for the H2-backed identity test and `cd fronte
 
 - Registration always creates a customer. Passwords use BCrypt. Login issues a 15-minute bearer token held in tab session storage. Reload checks /api/v1/users/me. Logout revokes all sessions for that account. Restarting the API rotates its temporary signing key. No refresh tokens yet.
 - PostgreSQL owns accounts via Flyway. Redis is available for later caching. No ordering or restaurant data is simulated.
-- Next implement profile editing and address CRUD with queries scoped by authenticated account ID. Test two customers against each other's addresses on PostgreSQL using Testcontainers. Add local role fixtures, role navigation, session expiry handling, login throttling and consistent security error responses. Verify a clean checkout and CI before moving on.
+- Customers can open Delivery addresses from Profile to add, edit and remove addresses. PATCH requires all four fields. Other roles have guarded account pages only.
+- Next implement profile editing, automated PostgreSQL coverage, local role fixtures, session expiry handling, login throttling and consistent security error responses. Verify a clean checkout and CI before moving on.
 
 ## Later phases
 

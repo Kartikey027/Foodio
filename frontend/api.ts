@@ -1,9 +1,13 @@
 export type Profile = { name: string; email: string; role: string; id: string };
 export type Session = { user: Profile; token: string };
-export async function api<T>(path: string, body?: object): Promise<T> {
+export async function api<T>(
+  path: string,
+  body?: object,
+  method = body ? "POST" : "GET",
+): Promise<T> {
   const token = sessionStorage.getItem("access");
   const res = await fetch("/api/v1/" + path, {
-    method: body ? "POST" : "GET",
+    method,
     headers: {
       "Content-Type": "application/json",
       ...(token && path !== "auth/login" && path !== "auth/register"

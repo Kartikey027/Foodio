@@ -103,6 +103,6 @@ class Errors {
 
     @ExceptionHandler({MethodArgumentNotValidException.class, IllegalArgumentException.class})
     ProblemDetail invalid() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Check your details. Passwords require 8 characters and at most 72 bytes.");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Check the required fields and their lengths.");
     }
 }
