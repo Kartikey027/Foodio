@@ -1,3 +1,4 @@
+import { Market } from "./Market";
 import Addresses from "./Addresses";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -65,8 +66,13 @@ export default function App() {
     ADMIN: ["/admin", "Administrator account"],
   };
   const destination = user && destinations[user.role];
+  const market =
+    path === "/restaurants" ||
+    path.startsWith("/restaurants/") ||
+    (destination?.[0] === path && ["/owner", "/admin"].includes(path));
   function panel() {
     if (busy) return <p role="status">One moment…</p>;
+    if (market) return <Market user={user} />;
     if (path === "/")
       return (
         <>
@@ -78,7 +84,7 @@ export default function App() {
           <p>
             {user
               ? "Welcome back, " + user.name + "."
-              : "Create your account or sign in to Crave."}
+              : "Create your account or sign in to Foodio."}
           </p>
           <Link className="cta" to={user ? "/profile" : "/register"}>
             {user ? "My profile" : "Get started"}
@@ -164,7 +170,7 @@ export default function App() {
           {location.search === "?expired=1" && (
             <p>Session expired. Sign in to continue.</p>
           )}
-          <h2>{signup ? "Join Crave" : "Welcome back"}</h2>
+          <h2>{signup ? "Join Foodio" : "Welcome back"}</h2>
           {signup && (
             <label>
               Full name
@@ -214,24 +220,27 @@ export default function App() {
       <header className="flex items-center justify-between">
         <Link className="logo" to="/">
           <UtensilsCrossed size={30} />
-          crave
+          Foodio
         </Link>
+        <Link to="/restaurants">Explore</Link>
         <Link
           to={user ? "/profile" : path === "/login" ? "/register" : "/login"}
         >
           {user ? "Profile" : path === "/login" ? "Create account" : "Sign in"}
         </Link>
       </header>
-      <main className="grid md:grid-cols-2">
+      <main className={market ? "market" : "grid md:grid-cols-2"}>
         <section>
           {panel()}
           {error && <p role="alert">{error}</p>}
         </section>
-        <aside>
-          <img src="/pizza.jpg" alt="Fresh margherita pizza with basil" />
-        </aside>
+        {!market && (
+          <aside>
+            <img src="/pizza.jpg" alt="Fresh margherita pizza with basil" />
+          </aside>
+        )}
       </main>
-      <footer>Crave · Food delivery</footer>
+      <footer>Foodio · Food delivery</footer>
     </>
   );
 }

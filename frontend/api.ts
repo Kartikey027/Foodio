@@ -30,5 +30,9 @@ export async function api<T>(
         "Could not complete your request. Please sign in again.",
     );
   }
-  return res.status === 204 ? (undefined as T) : res.json();
+  return res.status === 204 ||
+    res.headers.get("content-length") === "0" ||
+    !res.headers.has("content-type")
+    ? (undefined as T)
+    : res.json();
 }
