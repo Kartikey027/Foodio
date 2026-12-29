@@ -48,6 +48,7 @@ class JourneyTest {
 
   @Test
   void journey() throws Exception {
+    call("bad.token", "GET", "users/me", null, 401);
     String owner = actor("RESTAURANT_OWNER"),
         admin = actor("ADMIN"),
         other = actor("RESTAURANT_OWNER");
@@ -140,6 +141,64 @@ class JourneyTest {
     assertTrue(
         db.queryForObject("select count(*) from audit where action like 'DENIED%'", Integer.class)
             >= 4);
+    String review = "reviews/" + order.get("id").asText();
+    var rating = Map.of("stars", 5, "comment", "Great pizza");
+    call(stranger, "POST", review, rating, 403);
+    call(buyer, "POST", review, Map.of("stars", 6, "comment", "Bad rating"), 400);
+    call(buyer, "POST", review, rating, 200);
+    call(buyer, "POST", review, rating, 409);
+    assertEquals(
+        5, call(null, "GET", "restaurants?q=pizza", null, 200).get(0).get("rating").asInt());
+    call(admin, "POST", "admin/" + review, Map.of("enabled", false, "reason", "Spam"), 200);
+    assertEquals(0, call(null, "GET", "restaurants/" + id + "/reviews", null, 200).size());
+    assertEquals(
+        0, call(null, "GET", "restaurants?q=pizza", null, 200).get(0).get("rating").asInt());
+    call(admin, "POST", "admin/" + review, Map.of("enabled", true, "reason", "Verified"), 200);
+    call(admin, "GET", "admin/audit", null, 200);
+    call(admin, "GET", "admin/users", null, 200);
+    call(admin, "GET", "admin/summary", null, 200);
+    call(admin, "GET", "admin/restaurants", null, 200);
+    call(owner, "GET", "owner/restaurants", null, 200);
+    assertEquals(0, call(owner, "GET", root + "/menu?page=1", null, 200).get("items").size());
+    call(admin, "GET", "admin/diagnostics", null, 200);
+    call(buyer, "GET", "admin/diagnostics", null, 403);
+    call(admin, "GET", "admin/categories", null, 200);
+    call(admin, "PUT", "admin/categories/" + id, Map.of("name", "Italian"), 200);
+    call(
+        admin,
+        "POST",
+        "admin/coupons",
+        Map.of(
+            "code",
+            "SPRING",
+            "percent",
+            10,
+            "minimum",
+            100,
+            "cap",
+            50,
+            "starts",
+            "2025-01-01",
+            "ends",
+            "2030-01-01",
+            "totalLimit",
+            5,
+            "userLimit",
+            1),
+        200);
+    call(admin, "POST", "admin/coupons/SPRING", Map.of("enabled", false, "reason", "Expired"), 200);
+    call(buyer, "POST", "checkout", Map.of("coupon", "SPRING"), 409);
+    assertEquals(0, call(buyer, "GET", "work?page=1", null, 200).size());
+    call(owner, "GET", "work/daily", null, 200);
+    call(admin, "POST", "admin/users/" + driverId, Map.of("enabled", false, "reason", "Test"), 200);
+    call(driver, "GET", "users/me", null, 401);
+    call(
+        admin,
+        "POST",
+        "admin/users/" + driverId,
+        Map.of("enabled", true, "reason", "Restored"),
+        200);
+    call(driver, "GET", "users/me", null, 401);
     selection.remove("coupon");
     selection.put("expected", 735);
     key = "failed-attempt";

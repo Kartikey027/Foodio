@@ -109,7 +109,7 @@ it("reviews server totals and sends a checkout key", async () => {
       ]);
     if (path.endsWith("/me")) return Response.json({ role: "CUSTOMER" });
     if (path.endsWith("/orders")) return Response.json({ id: "order" });
-    if (path.endsWith("/work")) return Response.json([]);
+    if (path.includes("/work")) return Response.json([]);
     return Response.json(quote);
   });
   vi.stubGlobal("fetch", get);
@@ -126,6 +126,45 @@ it("reviews server totals and sends a checkout key", async () => {
         "Idempotency-Key": expect.any(String),
       }),
       body: JSON.stringify({ address: "home", expected: 335 }),
+    }),
+  );
+});
+
+it("offers reviews only for delivered orders and displays the timeline", async () => {
+  sessionStorage.setItem("access", "sample");
+  const calls = vi.fn(async (path: string) => {
+    if (path.endsWith("/me")) return Response.json({ role: "CUSTOMER" });
+    if (path.endsWith("/reviews/abc"))
+      return new Response(null, { status: 204 });
+    return Response.json([
+      {
+        id: "abc",
+        status: "DELIVERED",
+        payment: "SUCCEEDED",
+        restaurant_name: "Oven",
+        total: 300,
+        fee: 35,
+        discount: 0,
+        subtotal: 265,
+        created: "2026-01-01",
+        items: [],
+        history: [{ state: "PICKED_UP", occurred: "2026-01-01" }],
+      },
+    ]);
+  });
+  vi.stubGlobal("fetch", calls);
+  openPage("/orders/abc");
+  await screen.findByText(/PICKED UP/);
+  fireEvent.click(screen.getByText("Review this restaurant"));
+  fireEvent.change(screen.getByLabelText("Your review"), {
+    target: { value: "Superb" },
+  });
+  fireEvent.click(screen.getByText("Submit review"));
+  expect(calls).toHaveBeenCalledWith(
+    "/api/v1/reviews/abc",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ stars: 5, comment: "Superb" }),
     }),
   );
 });

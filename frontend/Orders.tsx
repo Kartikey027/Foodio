@@ -3,6 +3,7 @@ import { useLocation, Link } from "react-router-dom";
 import { money, Action, useData } from "./Market";
 import { api, type Profile } from "./api";
 type Order = {
+  stars?: number;
   id: string;
   restaurant_name: string;
   status: string;
@@ -19,7 +20,6 @@ type Order = {
   history: { occurred: string; state: string; reason: string }[];
 };
 export function Orders({ user }: { user: Profile }) {
-  const { data, error, refresh } = useData<Order[]>("work", 7000);
   const id = useLocation().pathname.split("/")[2];
   const drivers = useData<{ id: string; name: string }[]>(
     user.role === "ADMIN" ? "work/drivers" : "",
@@ -32,13 +32,22 @@ export function Orders({ user }: { user: Profile }) {
     Delivery: ["READY_FOR_PICKUP", "ASSIGNED", "DRIVER_ACCEPTED", "PICKED_UP"],
     History: ["CANCELLED", "DELIVERED", "PAYMENT_FAILED"],
   };
-  const list = data?.filter((o) =>
-    id ? o.id === id : group === "All" || groups[group].includes(o.status),
+  const [page, go] = useState(0),
+    [query, search] = useState("");
+  const url = id
+    ? "work?search=" + encodeURIComponent(id)
+    : "work?page=" +
+      page +
+      "&group=" +
+      group +
+      "&search=" +
+      encodeURIComponent(query);
+  const { data, error, refresh } = useData<Order[]>(url, 7000);
+  const list = id ? data?.filter((o) => o.id === id) : data;
+  const today = useData<{ orders: number; revenue: number }>(
+    user.role === "RESTAURANT_OWNER" ? "work/daily" : "",
+    7000,
   );
-  const day = (date: Date) =>
-    date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
-  const today =
-    data?.filter((o) => day(new Date(o.created)) === day(new Date())) ?? [];
   function controls(o: Order) {
     const send = async (action: string, body: object = {}) => {
       await api("work/" + o.id + "/" + action, body);
@@ -61,11 +70,47 @@ export function Orders({ user }: { user: Profile }) {
     );
     switch (user.role) {
       case "CUSTOMER":
+        if (o.status === "DELIVERED")
+          return o.stars ? (
+            <p>Reviewed · {o.stars} ★</p>
+          ) : (
+            <details>
+              <summary>Review this restaurant</summary>
+              <Action
+                form
+                run={async (v) => {
+                  await api("reviews/" + o.id, {
+                    stars: Number(v.stars),
+                    comment: v.comment,
+                  });
+                  refresh();
+                }}
+              >
+                <label>
+                  Rating
+                  <select name="stars">
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option value={n} key={n}>
+                        {n} ★
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Your review
+                  <input name="comment" maxLength={500} required />
+                </label>
+                <button>Submit review</button>
+              </Action>
+            </details>
+          );
         return o.status === "PLACED" && button("CANCEL", "Cancel order");
       case "ADMIN":
         if (o.payment === "REFUND_PENDING")
           return button("REFUND", "Simulate refund");
-        if (o.status === "READY_FOR_PICKUP")
+        if (
+          ["READY_FOR_PICKUP", "ASSIGNED", "DRIVER_ACCEPTED"].includes(o.status)
+        )
           return drivers.data?.length ? (
             <Action form run={(v) => send("ASSIGN", v)}>
               <label>
@@ -78,7 +123,11 @@ export function Orders({ user }: { user: Profile }) {
                   ))}
                 </select>
               </label>
-              <button>Assign partner</button>
+              <button>
+                {o.status === "READY_FOR_PICKUP"
+                  ? "Assign partner"
+                  : "Reassign partner"}
+              </button>
             </Action>
           ) : (
             <p>{drivers.error || "No available delivery partners"}</p>
@@ -117,25 +166,35 @@ export function Orders({ user }: { user: Profile }) {
       <h2>{id ? "Order details" : "Orders"}</h2>
       {user.role === "RESTAURANT_OWNER" && !id && (
         <p>
-          Today (IST) · {today.length} orders ·{" "}
-          {money(
-            today
-              .filter((o) => o.status === "DELIVERED")
-              .reduce((sum, o) => sum + o.subtotal - o.discount, 0),
-          )}{" "}
-          delivered food revenue
+          Today (IST) · {today.data?.orders ?? 0} orders ·{" "}
+          {money(today.data?.revenue ?? 0)} delivered food revenue
         </p>
       )}
       {!id && (
         <div className="filters">
           <label>
             Show{" "}
-            <select value={group} onChange={(e) => setGroup(e.target.value)}>
+            <select
+              value={group}
+              onChange={(e) => {
+                setGroup(e.target.value);
+                go(0);
+              }}
+            >
               {["All", ...Object.keys(groups)].map((g) => (
                 <option key={g}>{g}</option>
               ))}
             </select>
           </label>
+          <input
+            placeholder="Order ID or restaurant"
+            aria-label="Find order"
+            value={query}
+            onChange={(e) => {
+              search(e.target.value);
+              go(0);
+            }}
+          />
           <small>Updates every 7 seconds</small>
         </div>
       )}
@@ -200,6 +259,12 @@ export function Orders({ user }: { user: Profile }) {
           <div key={o.status}>{controls(o)}</div>
         </article>
       ))}
+      {!id && page > 0 && (
+        <button onClick={() => go(page - 1)}>Previous</button>
+      )}
+      {!id && data?.length === 20 && (
+        <button onClick={() => go(page + 1)}>Next</button>
+      )}
     </>
   );
 }

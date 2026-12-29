@@ -1,3 +1,4 @@
+import { Operations, Reviews } from "./Operations";
 import { Cart, Add } from "./Cart";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -185,7 +186,12 @@ function Explore() {
       <div className="cards">
         {data?.map((r) => (
           <Link className="tile" key={r.id} to={"/restaurants/" + r.id}>
-            <Photo url={r.image} />
+            <Photo
+              url={
+                r.image ||
+                (r.cuisine.toLowerCase() === "italian" ? "/pizza.jpg" : "")
+              }
+            />
             <small>
               {r.is_open ? "Open" : "Closed"} ·{" "}
               {r.reviews ? r.rating + " ★ (" + r.reviews + ")" : "New"}
@@ -215,6 +221,7 @@ function MenuPage({ user }: { user: Profile | null }) {
     <>
       <Link to="/restaurants">← Restaurants</Link>
       <h2>{r?.name}</h2>
+      {r && <Reviews id={r.id} />}
       {r && (
         <p>
           {r.street}, {r.city} · {r.cuisine} · {r.is_open ? "Open" : "Closed"} ·{" "}
@@ -312,7 +319,8 @@ function RestaurantForm({ r, done }: { r?: Restaurant; done: () => void }) {
 }
 function Manage({ r }: { r: Restaurant }) {
   const url = "owner/restaurants/" + r.id;
-  const { data, error, refresh } = useData<Menu>(url + "/menu");
+  const [page, go] = useState(0);
+  const { data, error, refresh } = useData<Menu>(url + "/menu?page=" + page);
   function editor(d?: Dish) {
     return (
       <details>
@@ -399,12 +407,14 @@ function Manage({ r }: { r: Restaurant }) {
           </Action>
         </div>
       ))}
+      <Pages page={page} go={go} more={data?.items.length === 24} />
     </>
   );
 }
 function Desk({ admin }: { admin: boolean }) {
   const url = (admin ? "admin" : "owner") + "/restaurants";
-  const { data, error, refresh } = useData<Restaurant[]>(url);
+  const [page, go] = useState(0);
+  const { data, error, refresh } = useData<Restaurant[]>(url + "?page=" + page);
   return (
     <>
       <h2>{admin ? "Restaurant approvals" : "Your restaurants"}</h2>
@@ -456,6 +466,7 @@ function Desk({ admin }: { admin: boolean }) {
           )}
         </article>
       ))}
+      <Pages page={page} go={go} more={data?.length === 20} />
     </>
   );
 }
@@ -464,5 +475,11 @@ export function Market({ user }: { user: Profile | null }) {
   if (path === "/cart") return <Cart />;
   if (path === "/restaurants") return <Explore />;
   if (path.startsWith("/restaurants/")) return <MenuPage user={user} />;
-  return <Desk admin={path === "/admin"} />;
+  return path === "/admin" ? (
+    <Operations>
+      <Desk admin />
+    </Operations>
+  ) : (
+    <Desk admin={false} />
+  );
 }

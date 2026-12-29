@@ -11,6 +11,7 @@ class Account {
     String email;
     String passwordHash;
     String role = "CUSTOMER";
+    boolean enabled = true;
     @Version long revision;
 }
 

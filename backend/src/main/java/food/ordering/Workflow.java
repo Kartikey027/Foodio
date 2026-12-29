@@ -28,7 +28,11 @@ class Workflow {
   }
 
   @GetMapping
-  Object queue() {
+  Object queue(
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "") String search,
+      @RequestParam(defaultValue = "All") String group) {
+    check(page >= 0 && page < 100000, "Invalid page");
     String filter =
         switch (store.role()) {
           case "CUSTOMER" -> "p.customer=?";
@@ -38,30 +42,71 @@ class Workflow {
           case "DELIVERY_PARTNER" -> "p.driver=?";
           default -> throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         };
+    String scope =
+        switch (group) {
+          case "Incoming" -> " and p.status='PLACED'";
+          case "Kitchen" -> " and p.status in ('RESTAURANT_ACCEPTED','PREPARING')";
+          case "Delivery" ->
+              " and p.status in ('READY_FOR_PICKUP','ASSIGNED','DRIVER_ACCEPTED','PICKED_UP')";
+          case "History" -> " and p.status in ('DELIVERED','CANCELLED','PAYMENT_FAILED')";
+          default -> "";
+        };
+    String query = "%" + search.strip().toLowerCase(Locale.ROOT) + "%";
     var rows =
         db.queryForList(
             """
 select p.id,p.created,p.restaurant_name,p.status,p.destination,p.total,p.subtotal,p.discount,p.fee,
-m.status as payment,r.street as pickup,r.city as city
-from purchase p join payment m on p.id=m.order_id join restaurant r on r.id=p.restaurant_id where
+m.status as payment,r.street as pickup,r.city as city,v.stars
+from purchase p join payment m on p.id=m.order_id join restaurant r on r.id=p.restaurant_id
+left join review v on v.order_id=p.id where
 """
                 + filter
-                + " order by p.created desc",
-            store.me());
+                + scope
+                + " and (lower(cast(p.id as varchar)) like ? or lower(p.restaurant_name) like ?)"
+                + " order by p.created desc,p.id limit 20 offset ?",
+            store.me(),
+            query,
+            query,
+            page * 20);
+    if (rows.isEmpty()) return rows;
+    var ids = rows.stream().map(row -> row.get("id")).toArray();
+    String marks = String.join(",", Collections.nCopies(ids.length, "?"));
+    var items =
+        db.queryForList(
+            "select order_id,name,price,qty from order_line where order_id in (" + marks + ")",
+            ids);
+    var history =
+        db.queryForList(
+            "select order_id,state,occurred,reason from history where order_id in ("
+                + marks
+                + ") order by id",
+            ids);
     for (var row : rows) {
       if (store.role().equals("RESTAURANT_OWNER")
           || store.role().equals("DELIVERY_PARTNER") && !"PICKED_UP".equals(row.get("status")))
         row.remove("destination");
       row.put(
-          "items",
-          db.queryForList("select name,price,qty from order_line where order_id=?", row.get("id")));
+          "items", items.stream().filter(i -> row.get("id").equals(i.get("order_id"))).toList());
       row.put(
           "history",
-          db.queryForList(
-              "select state,occurred,reason from history where order_id=? order by id",
-              row.get("id")));
+          history.stream().filter(i -> row.get("id").equals(i.get("order_id"))).toList());
     }
     return rows;
+  }
+
+  @GetMapping("/daily")
+  Object daily() {
+    var start =
+        java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))
+            .atStartOfDay(java.time.ZoneId.of("Asia/Kolkata"))
+            .toOffsetDateTime();
+    return store.one(
+        "select count(*) as orders,coalesce(sum(case when p.status='DELIVERED' then"
+            + " subtotal-discount else 0 end),0) as revenue from purchase p join restaurant r on"
+            + " r.id=p.restaurant_id where r.owner_id=? and p.created>=? and p.status not in"
+            + " ('PAYMENT_PENDING','PAYMENT_FAILED')",
+        store.me(),
+        start);
   }
 
   @PostMapping("/{id}/demo/{result}")
@@ -110,8 +155,8 @@ from purchase p join payment m on p.id=m.order_id join restaurant r on r.id=p.re
   Object drivers() {
     if (!"ADMIN".equals(store.role())) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     return db.queryForList(
-        "select id,name from account a where role='DELIVERY_PARTNER' and not exists (select 1 from"
-            + " purchase where driver=a.id and status<>'DELIVERED') order by name");
+        "select id,name from account a where enabled and role='DELIVERY_PARTNER' and not exists"
+            + " (select 1 from purchase where driver=a.id and status<>'DELIVERED') order by name");
   }
 
   enum Action {
@@ -157,7 +202,10 @@ from purchase p join payment m on p.id=m.order_id join restaurant r on r.id=p.re
           case ACCEPT, REJECT, CANCEL -> "PLACED";
           case PREPARE -> "RESTAURANT_ACCEPTED";
           case READY -> "PREPARING";
-          case ASSIGN -> "READY_FOR_PICKUP";
+          case ASSIGN ->
+              Set.of("ASSIGNED", "DRIVER_ACCEPTED").contains(current)
+                  ? current
+                  : "READY_FOR_PICKUP";
           case TAKE, DECLINE -> "ASSIGNED";
           case PICKUP -> "DRIVER_ACCEPTED";
           case DELIVER -> "PICKED_UP";
@@ -176,7 +224,7 @@ from purchase p join payment m on p.id=m.order_id join restaurant r on r.id=p.re
     }
     if (action == Action.ASSIGN) {
       store.one(
-          "select id from account where id=? and role='DELIVERY_PARTNER' for update",
+          "select id from account where id=? and enabled and role='DELIVERY_PARTNER' for update",
           request.driver);
       check(
           db.queryForObject(

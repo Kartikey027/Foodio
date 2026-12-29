@@ -49,17 +49,22 @@ class Catalogue {
   record Label(@NotBlank @Size(max = 60) String name) {}
 
   @GetMapping("/owner/restaurants")
-  Object mine() {
+  Object mine(@RequestParam(defaultValue = "0") int page) {
+    check(page >= 0 && page < 100000, "Invalid page");
     return db.queryForList(
-        "select * from restaurant where owner_id=? and status<>'ARCHIVED' order by name",
-        store.me());
+        "select * from restaurant where owner_id=? and status<>'ARCHIVED' order by name,id limit 20"
+            + " offset ?",
+        store.me(),
+        page * 20);
   }
 
   @GetMapping("/admin/restaurants")
-  Object queue() {
+  Object queue(@RequestParam(defaultValue = "0") int page) {
+    check(page >= 0 && page < 100000, "Invalid page");
     return db.queryForList(
         "select * from restaurant where status in ('PENDING_APPROVAL','ACTIVE','SUSPENDED') order"
-            + " by status desc,name");
+            + " by status desc,name,id limit 20 offset ?",
+        page * 20);
   }
 
   @PostMapping("/owner/restaurants")
@@ -258,7 +263,8 @@ group by r.id,r.name,r.city,r.cuisine,r.image,r.rating,r.reviews,r.opens,r.close
   }
 
   @GetMapping("/owner/restaurants/{id}/menu")
-  Object manage(@PathVariable UUID id) {
+  Object manage(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page) {
+    check(page >= 0 && page < 100000, "Invalid page");
     var r = owned(id);
     return Map.of(
         "restaurant",
@@ -266,7 +272,7 @@ group by r.id,r.name,r.city,r.cuisine,r.image,r.rating,r.reviews,r.opens,r.close
         "categories",
         db.queryForList("select id,name from category where restaurant_id=? order by name", id),
         "items",
-        items(id, "", 0, 10000, false));
+        items(id, "", page, 24, false));
   }
 
   Object items(UUID id, String q, int page, int size, boolean visible) {

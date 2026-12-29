@@ -187,3 +187,91 @@ header {
 .market p {
   margin: 12px 0;
 }
+.market .tabs button[aria-pressed="false"] {
+  background: #fff9ed;
+  color: #8e2b16;
+}
+.market .tabs {
+  margin-bottom: 20px;
+}
+.market .tile {
+  overflow-wrap: anywhere;
+}
+.market button:hover {
+  filter: brightness(0.91);
+}
+.market fieldset {
+  min-width: 0;
+}
+.market h2 {
+  font-size: clamp(32px, 4.2vw, 56px);
+}
+.market .tile small {
+  color: #7a392d;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.market .tile h2 {
+  margin: 12px 0;
+}
+.market .tile ol {
+  border-left: 2px solid #cd603c;
+  margin: 20px 8px;
+  padding-left: 22px;
+}
+.market .tile li {
+  position: relative;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.market .tile li::before {
+  content: "";
+  height: 12px;
+  width: 12px;
+  border-radius: 50%;
+  background: #bc381c;
+  border: 2px solid white;
+  position: absolute;
+  left: -29px;
+  top: 11px;
+}
+.market .filters {
+  padding: 12px 0;
+}
+.market .cards a.tile {
+  border: 1px solid #e9d0b1;
+}
+.market .cards a.tile img {
+  height: 210px;
+}
+.market .cards:has(a.tile) {
+  grid-template-columns: repeat(auto-fill, minmax(min(305px, 100%), 1fr));
+}
+.market .tabs {
+  border-bottom: 1px solid #d3bba0;
+  padding-bottom: 10px;
+}
+.market select {
+  margin-left: 6px;
+}
+header a:not(.logo):hover {
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  header {
+    padding: 16px 0;
+    font-size: 14px;
+  }
+  .logo {
+    font-size: 30px;
+  }
+  .market .tile {
+    padding: 16px;
+  }
+  .market select {
+    margin-left: 0;
+  }
+  .market .filters input:not([type="checkbox"]) {
+    width: 100%;
+  }
+}
