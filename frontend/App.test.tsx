@@ -83,3 +83,49 @@ it("opens the customer's address book and saves an address", async () => {
     expect.objectContaining({ method: "POST" }),
   );
 });
+it("reviews server totals and sends a checkout key", async () => {
+  sessionStorage.setItem("access", "sample");
+  const quote = {
+    city: "Delhi",
+    items: [
+      {
+        id: "dish",
+        name: "Pizza",
+        restaurant_name: "Oven",
+        qty: 1,
+        price: 300,
+        available: true,
+      },
+    ],
+    subtotal: 300,
+    fee: 35,
+    total: 335,
+    discount: 0,
+  };
+  const get = vi.fn(async (path: string, options: RequestInit) => {
+    if (path.endsWith("/addresses"))
+      return Response.json([
+        { id: "home", label: "Home", city: "Delhi", street: "Park" },
+      ]);
+    if (path.endsWith("/me")) return Response.json({ role: "CUSTOMER" });
+    if (path.endsWith("/orders")) return Response.json({ id: "order" });
+    if (path.endsWith("/work")) return Response.json([]);
+    return Response.json(quote);
+  });
+  vi.stubGlobal("fetch", get);
+  openPage("/cart");
+  await screen.findByText(/Home · Park/);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "home" } });
+  fireEvent.click(screen.getByText("Review order"));
+  fireEvent.click(await screen.findByText("Place order"));
+  await screen.findByText("Order details");
+  expect(get).toHaveBeenCalledWith(
+    "/api/v1/orders",
+    expect.objectContaining({
+      headers: expect.objectContaining({
+        "Idempotency-Key": expect.any(String),
+      }),
+      body: JSON.stringify({ address: "home", expected: 335 }),
+    }),
+  );
+});

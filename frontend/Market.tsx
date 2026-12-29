@@ -1,3 +1,4 @@
+import { Cart, Add } from "./Cart";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api, type Profile } from "./api";
@@ -242,6 +243,7 @@ function MenuPage({ user }: { user: Profile | null }) {
             <div>
               {d.veg ? "Vegetarian" : "Non-vegetarian"} · {d.description}
             </div>
+            {user?.role === "CUSTOMER" && r?.is_open && <Add id={d.id} />}
             {!user && <Link to="/login">Sign in to order</Link>}
           </article>
         </div>
@@ -459,6 +461,7 @@ function Desk({ admin }: { admin: boolean }) {
 }
 export function Market({ user }: { user: Profile | null }) {
   const path = useLocation().pathname;
+  if (path === "/cart") return <Cart />;
   if (path === "/restaurants") return <Explore />;
   if (path.startsWith("/restaurants/")) return <MenuPage user={user} />;
   return <Desk admin={path === "/admin"} />;

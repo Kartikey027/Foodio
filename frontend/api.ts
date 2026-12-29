@@ -4,12 +4,14 @@ export async function api<T>(
   path: string,
   body?: object,
   method = body ? "POST" : "GET",
+  key?: string,
 ): Promise<T> {
   const token = sessionStorage.getItem("access");
   const res = await fetch("/api/v1/" + path, {
     method,
     headers: {
       "Content-Type": "application/json",
+      ...(key ? { "Idempotency-Key": key } : {}),
       ...(token && path !== "auth/login" && path !== "auth/register"
         ? { Authorization: "Bearer " + token }
         : {}),

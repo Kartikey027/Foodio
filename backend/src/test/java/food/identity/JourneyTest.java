@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE","spring.datasource.password=test"})
+@SpringBootTest(properties={"spring.datasource.url=${TEST_DATABASE_URL:jdbc:h2:mem:test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE}","spring.datasource.password=${TEST_DATABASE_PASSWORD:test}"})
 @AutoConfigureMockMvc
 class JourneyTest {
  @Autowired MockMvc api;
@@ -49,5 +49,28 @@ class JourneyTest {
  dish.put("price",350);
  call(owner,"PUT",root+"/dishes/"+item,dish,200);
  assertEquals(350,call(null,"GET","restaurants/"+id,null,200).get("items").get(0).get("price").asInt());
+ String buyer=actor("CUSTOMER");
+ String address=call(buyer,"POST","users/me/addresses",Map.of("label","Home","street","Park","city","Delhi","postalCode","110001"),201).get("id").asText();
+ call(buyer,"PUT","cart",Map.of("dish",item,"quantity",2,"price",1),200);
+ var selection=new HashMap<String,Object>(Map.of("address",address,"coupon","WELCOME","expected",1));
+ assertEquals(635,call(buyer,"POST","checkout",selection,200).get("total").asInt());
+ call(buyer,"POST","orders",selection,409);
+ assertEquals(0,call(buyer,"GET","work",null,200).size());
+ dish.put("available",false);
+ call(owner,"PUT",root+"/dishes/"+item,dish,200);
+ selection.put("expected",635);
+ call(buyer,"POST","orders",selection,409);
+ dish.put("available",true);
+ call(owner,"PUT",root+"/dishes/"+item,dish,200);
+ var order=call(buyer,"POST","orders",selection,200);
+ assertEquals(order,call(buyer,"POST","orders",selection,200));
+ assertEquals(1,call(buyer,"GET","work",null,200).size());
+ call(buyer,"PUT","cart",Map.of("dish",item,"quantity",2),200);
+ call(buyer,"POST","checkout",selection,409);
+ String path="work/"+order.get("id").asText();
+ call(other,"POST",path+"/demo/SUCCEEDED",null,404);
+ call(buyer,"POST",path+"/demo/SUCCEEDED",null,200);
+ call(buyer,"POST",path+"/demo/SUCCEEDED",null,200);
+ assertEquals(3,call(buyer,"GET","work",null,200).get(0).get("history").size());
  }
 }

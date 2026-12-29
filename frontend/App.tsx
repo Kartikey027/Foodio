@@ -1,3 +1,4 @@
+import { Orders } from "./Orders";
 import { Market } from "./Market";
 import Addresses from "./Addresses";
 import { useEffect, useState, type FormEvent } from "react";
@@ -67,11 +68,15 @@ export default function App() {
   };
   const destination = user && destinations[user.role];
   const market =
+    (!!user && (path === "/orders" || path.startsWith("/orders/"))) ||
+    (user?.role === "CUSTOMER" && path === "/cart") ||
     path === "/restaurants" ||
     path.startsWith("/restaurants/") ||
     (destination?.[0] === path && ["/owner", "/admin"].includes(path));
   function panel() {
     if (busy) return <p role="status">One moment…</p>;
+    if (user && (path === "/orders" || path.startsWith("/orders/")))
+      return <Orders user={user} />;
     if (market) return <Market user={user} />;
     if (path === "/")
       return (
@@ -223,6 +228,8 @@ export default function App() {
           Foodio
         </Link>
         <Link to="/restaurants">Explore</Link>
+        {user && <Link to="/orders">Orders</Link>}
+        {user?.role === "CUSTOMER" && <Link to="/cart">Cart</Link>}
         <Link
           to={user ? "/profile" : path === "/login" ? "/register" : "/login"}
         >
