@@ -1,0 +1,41 @@
+package food.identity;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:test;MODE=PostgreSQL","spring.datasource.password=test"})
+@AutoConfigureMockMvc
+class IdentityTest {
+    @Autowired MockMvc api;
+    @Autowired ObjectMapper json;
+
+    @Test void customerLifecycle() throws Exception {
+        String body = """
+            {"name":"Sam","email":"sam@example.com","password":"test-only-123","role":"ADMIN"}
+            """;
+        String auth = "/api/v1/auth/";
+        String me = "/api/v1/users/me";
+        api.perform(get(me)).andExpect(status().isUnauthorized());
+        api.perform(post(auth+"register").contentType("application/json").content("{}"))
+            .andExpect(status().isBadRequest());
+        api.perform(post(auth+"register").contentType("application/json").content(body))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.user.role").value("CUSTOMER"));
+        api.perform(post(auth+"register").contentType("application/json").content(body))
+            .andExpect(status().isConflict());
+        api.perform(post(auth+"login").contentType("application/json").content(body.replace("123","456")))
+            .andExpect(status().isUnauthorized());
+        var result = api.perform(post(auth+"login").contentType("application/json").content(body))
+            .andExpect(status().isOk()).andReturn();
+        String bearer = "Bearer " + json.readTree(result.getResponse().getContentAsString()).get("token").asText();
+        api.perform(get(me).header("Authorization",bearer)).andExpect(jsonPath("$.name").value("Sam"));
+        api.perform(get("/api/v1/admin/users").header("Authorization",bearer)).andExpect(status().isForbidden());
+        api.perform(post(auth+"logout").header("Authorization",bearer)).andExpect(status().isNoContent());
+        api.perform(get(me).header("Authorization",bearer)).andExpect(status().isUnauthorized());
+    }
+}
