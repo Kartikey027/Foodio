@@ -1,5 +1,5 @@
 import tailwind from "@tailwindcss/vite";
 export default {
   plugins: [tailwind()],
-  server: { proxy: { "/api": "http://localhost:8091" } },
+  server: { proxy: { "/api/": "http://localhost:8091" } },
 };

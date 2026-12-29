@@ -77,6 +77,10 @@ export default function App() {
     if (busy) return <p role="status">One moment…</p>;
     if (user && (path === "/orders" || path.startsWith("/orders/")))
       return <Orders user={user} />;
+    if (path === "/delivery" && user?.role === "DELIVERY_PARTNER")
+      return <Navigate to="/orders" replace />;
+    if (!user && (path === "/cart" || path.startsWith("/orders")))
+      return <Navigate to="/login" replace />;
     if (market) return <Market user={user} />;
     if (path === "/")
       return (
@@ -228,6 +232,9 @@ export default function App() {
           Foodio
         </Link>
         <Link to="/restaurants">Explore</Link>
+        {destination && user?.role !== "CUSTOMER" && (
+          <Link to={destination[0]}>{destination[1]}</Link>
+        )}
         {user && <Link to="/orders">Orders</Link>}
         {user?.role === "CUSTOMER" && <Link to="/cart">Cart</Link>}
         <Link
