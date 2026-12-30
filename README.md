@@ -8,7 +8,9 @@ Foodio lets a customer order from an approved kitchen, follow preparation and de
 
 ![Restaurant search](docs/explore.png)
 
-A food delivery project following the [five-phase build plan](PLAN.md). React, TypeScript, Vite and Tailwind power the web app. The REST API is a Java 21 Spring Boot modular monolith.
+## Checkout and delivery
+
+The React client submits an idempotency key with each order. The Spring Boot API reads current prices from PostgreSQL at checkout, so an older cached menu cannot determine the final bill. The payment gateway is simulated. No money changes hands.
 
 ## Run locally
 
