@@ -1,10 +1,12 @@
 # Foodio
 
+[Open Foodio](https://foodio-ks027.vercel.app) · Browse the sample kitchens in Bareilly. Use a fictional address in Bareilly for checkout. Payments are simulated and orders are never delivered. The API may take a minute to wake up.
+
 [![Checks](https://github.com/Kartikey027/Foodio/actions/workflows/checks.yml/badge.svg)](https://github.com/Kartikey027/Foodio/actions/workflows/checks.yml)
 
 Foodio lets a customer order from an approved kitchen, follow preparation and delivery, and review the meal. Restaurant owners, administrators and delivery partners each have a separate workspace.
 
-[40-second walkthrough](https://foodio-ks027.vercel.app) · [Architecture, ER diagram, lifecycle and test report](docs/design.md) · [OpenAPI](docs/openapi.json) · [Postman](docs/Foodio.postman_collection.json)
+[40-second walkthrough](docs/walkthrough.mp4) · [Architecture, ER diagram, lifecycle and test report](docs/design.md) · [OpenAPI](docs/openapi.json) · [Postman](docs/Foodio.postman_collection.json)
 
 ![Restaurant search](docs/explore.png)
 
