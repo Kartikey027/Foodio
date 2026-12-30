@@ -1,0 +1,4 @@
+{
+  "buildCommand": "VITE_PREVIEW=true npm run build && cp ../docs/walkthrough.mp4 dist/",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
